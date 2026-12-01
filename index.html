@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우리 반 모둠 발표 순서 뽑기</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Jua (귀엽고 둥근 한글 폰트) 및 Noto Sans KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti (축하 꽃가루 효과) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #FEF9C3;
+            background-image: radial-gradient(#FDE047 2px, transparent 2px);
+            background-size: 32px 32px;
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 캡슐 흔들림 애니메이션 */
+        @keyframes shake {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            20% { transform: rotate(-15deg) scale(1.05); }
+            40% { transform: rotate(15deg) scale(1.05); }
+            60% { transform: rotate(-10deg) scale(1.05); }
+            80% { transform: rotate(10deg) scale(1.05); }
+        }
+        .animate-shake {
+            animation: shake 0.5s ease-in-out infinite;
+        }
+        /* 팝업 등장 애니메이션 */
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            70% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        /* 결과 카드 슬라이드 업 */
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.4s ease-out forwards;
+        }
+        /* 둥둥 떠다니는 효과 */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-4 sm:p-6 text-slate-800 select-none">
+
+    <!-- 상단 헤더 -->
+    <header class="w-full max-w-5xl flex flex-col sm:flex-row items-center justify-between bg-white/90 backdrop-blur-md rounded-3xl p-4 sm:px-8 shadow-lg border-4 border-amber-300 mb-6">
+        <div class="flex items-center gap-3 mb-3 sm:mb-0">
+            <span class="text-4xl sm:text-5xl animate-bounce">🎲</span>
+            <div>
+                <h1 class="font-jua text-2xl sm:text-4xl text-amber-600 tracking-wide">우리 반 모둠 발표 순서 뽑기</h1>
+                <p class="text-xs sm:text-sm text-slate-500 font-medium">두근두근! 어떤 모둠이 먼저 발표하게 될까요?</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <!-- 소리 켜기/끄기 버튼 -->
+            <button id="soundToggleBtn" onclick="toggleSound()" class="flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-jua text-lg transition-all active:scale-95 border-2 border-amber-300">
+                <span id="soundIcon">🔊</span>
+                <span id="soundText">소리 켜짐</span>
+            </button>
+            <!-- 설정 모달 열기 버튼 -->
+            <button onclick="openSettings()" class="flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-jua text-lg transition-all active:scale-95 border-2 border-sky-300">
+                <span>⚙️</span>
+                <span>모둠 설정</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 영역 (좌측: 뽑기 기계 / 우측: 발표 순서 현황판) -->
+    <main class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 flex-grow items-start">
+        
+        <!-- 좌측: 뽑기 머신 & 컨트롤 (7칸) -->
+        <section class="lg:col-span-7 bg-white rounded-3xl p-6 shadow-xl border-4 border-rose-300 flex flex-col items-center justify-between relative overflow-hidden">
+            <!-- 장식용 상단 리본 -->
+            <div class="w-full flex justify-between items-center mb-4">
+                <span class="px-4 py-1 bg-rose-100 text-rose-600 rounded-full font-jua text-lg border-2 border-rose-200">
+                    남은 모둠: <strong id="remainingCount" class="text-xl text-rose-700">6</strong>팀
+                </span>
+                <button onclick="resetGame()" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full font-jua text-base transition-all active:scale-95 border-2 border-slate-300 flex items-center gap-1">
+                    <span>🔄</span> 처음부터 다시하기
+                </button>
+            </div>
+
+            <!-- 캡슐 뽑기통 시각화 영역 -->
+            <div class="w-full h-64 sm:h-72 bg-gradient-to-b from-sky-100 to-indigo-50 rounded-3xl border-4 border-sky-200 relative flex flex-wrap items-center justify-center p-4 gap-3 overflow-hidden shadow-inner mb-6" id="capsuleContainer">
+                <!-- 자바스크립트로 대기 중인 모둠 캡슐들이 여기에 생성됩니다 -->
+            </div>
+
+            <!-- 뽑기 액션 버튼 영역 -->
+            <div class="w-full grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <button id="drawOneBtn" onclick="drawOne()" class="sm:col-span-2 py-4 px-6 bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600 text-white rounded-2xl font-jua text-2xl sm:text-3xl shadow-lg shadow-rose-200 border-b-4 border-rose-700 active:border-b-0 active:translate-y-1 transition-all flex items-center justify-center gap-2">
+                    <span>🎯</span> 다음 순서 뽑기!
+                </button>
+                <button id="drawAllBtn" onclick="drawAll()" class="py-4 px-4 bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600 text-white rounded-2xl font-jua text-xl shadow-lg shadow-indigo-200 border-b-4 border-indigo-700 active:border-b-0 active:translate-y-1 transition-all flex items-center justify-center gap-1">
+                    <span>⚡</span> 한 번에 다 뽑기
+                </button>
+            </div>
+        </section>
+
+        <!-- 우측: 발표 순서 칠판 (5칸) -->
+        <section class="lg:col-span-5 bg-emerald-800 rounded-3xl p-6 shadow-xl border-8 border-amber-700 text-white flex flex-col h-full min-h-[420px] relative">
+            <!-- 칠판 지우개 & 분필 장식 -->
+            <div class="absolute bottom-2 right-6 flex items-center gap-2 opacity-80 pointer-events-none">
+                <div class="w-12 h-3 bg-amber-200 rounded-sm border-b-4 border-slate-700"></div>
+                <div class="w-6 h-1.5 bg-white rounded-full"></div>
+                <div class="w-5 h-1.5 bg-rose-300 rounded-full"></div>
+            </div>
+
+            <div class="flex items-center justify-between border-b-2 border-emerald-600/70 pb-3 mb-4">
+                <h2 class="font-jua text-2xl sm:text-3xl text-amber-300 flex items-center gap-2">
+                    <span>📋</span> 오늘의 발표 순서
+                </h2>
+                <span id="progressText" class="font-jua text-emerald-200 text-lg">0 / 6 완료</span>
+            </div>
+
+            <!-- 뽑힌 순서 리스트 -->
+            <div id="resultList" class="flex-grow flex flex-col gap-2.5 overflow-y-auto pr-1 max-h-[380px]">
+                <!-- 안내 문구 (초기 상태) -->
+                <div id="emptyResultPlaceholder" class="flex-grow flex flex-col items-center justify-center text-emerald-300/70 text-center py-10">
+                    <span class="text-5xl mb-3">✨</span>
+                    <p class="font-jua text-xl">아직 뽑힌 모둠이 없어요!</p>
+                    <p class="text-sm mt-1">왼쪽의 '다음 순서 뽑기' 버튼을 눌러보세요.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 푸터 -->
+    <footer class="mt-6 text-center text-slate-500 text-xs sm:text-sm font-medium">
+        즐겁고 활기찬 우리 반 발표 시간! 서로의 발표를 경청해요 👏
+    </footer>
+
+    <!-- 뽑기 결과 발표 팝업 모달 -->
+    <div id="revealModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-8 text-center shadow-2xl border-8 border-amber-400 animate-pop-in relative">
+            <div id="modalOrderBadge" class="inline-block px-6 py-2 bg-amber-100 text-amber-700 font-jua text-2xl rounded-full border-2 border-amber-300 mb-4">
+                🎉 1번째 발표!
+            </div>
+            
+            <!-- 큰 캡슐 아이콘 -->
+            <div id="modalCapsule" class="w-36 h-36 mx-auto rounded-full flex items-center justify-center shadow-xl border-4 border-white mb-5 relative overflow-hidden">
+                <div class="absolute inset-x-0 top-0 h-1/2 bg-white/30"></div>
+                <span id="modalGroupEmoji" class="text-6xl z-10">🦁</span>
+            </div>
+
+            <h3 id="modalGroupName" class="font-jua text-4xl sm:text-5xl text-slate-800 mb-2">1모둠</h3>
+            <p class="text-slate-500 font-medium mb-6">축하합니다! 멋진 발표 기대할게요!</p>
+
+            <button onclick="closeRevealModal()" class="w-full py-3.5 bg-amber-500 hover:bg-amber-600 text-white font-jua text-2xl rounded-2xl shadow-md border-b-4 border-amber-700 active:border-b-0 active:translate-y-1 transition-all">
+                확인했어요! 👍
+            </button>
+        </div>
+    </div>
+
+    <!-- 모둠 설정 모달 -->
+    <div id="settingsModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border-4 border-sky-400 animate-pop-in">
+            <div class="flex justify-between items-center border-b-2 border-slate-100 pb-4 mb-5">
+                <h3 class="font-jua text-2xl sm:text-3xl text-sky-700 flex items-center gap-2">
+                    <span>⚙️</span> 우리 반 모둠 설정
+                </h3>
+                <button onclick="closeSettings()" class="text-slate-400 hover:text-slate-600 text-2xl font-bold">✕</button>
+            </div>
+
+            <!-- 모둠 개수 조절 -->
+            <div class="mb-5">
+                <label class="block font-jua text-lg text-slate-700 mb-2">모둠 수 선택 (2 ~ 12모둠)</label>
+                <div class="flex items-center gap-3">
+                    <button onclick="changeGroupCount(-1)" class="w-12 h-12 rounded-2xl bg-slate-100 hover:bg-slate-200 font-jua text-2xl text-slate-700 border-2 border-slate-300 active:scale-95">-</button>
+                    <span id="settingCountDisplay" class="font-jua text-3xl text-sky-600 w-16 text-center">6</span>
+                    <button onclick="changeGroupCount(1)" class="w-12 h-12 rounded-2xl bg-slate-100 hover:bg-slate-200 font-jua text-2xl text-slate-700 border-2 border-slate-300 active:scale-95">+</button>
+                    <button onclick="setAnimalNames()" class="ml-auto px-3 py-2 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-xl font-jua text-sm border border-amber-300">
+                        🐾 귀여운 동물 이름으로 채우기
+                    </button>
+                </div>
+            </div>
+
+            <!-- 개별 모둠 이름 입력 리스트 -->
+            <div class="mb-6">
+                <label class="block font-jua text-lg text-slate-700 mb-2">모둠 이름 수정 (직접 입력 가능)</label>
+                <div id="groupNameInputs" class="grid grid-cols-2 gap-2.5 max-h-60 overflow-y-auto p-1">
+                    <!-- 자바스크립트로 입력칸 생성 -->
+                </div>
+            </div>
+
+            <div class="flex gap-3">
+                <button onclick="closeSettings()" class="flex-1 py-3 bg-slate-200 hover:bg-slate-300 text-slate-700 font-jua text-xl rounded-2xl transition-all">
+                    취소
+                </button>
+                <button onclick="saveSettings()" class="flex-1 py-3 bg-sky-500 hover:bg-sky-600 text-white font-jua text-xl rounded-2xl shadow-md border-b-4 border-sky-700 active:border-b-0 active:translate-y-1 transition-all">
+                    저장하고 적용하기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 커스텀 알림 메시지 박스 (alert 대신 사용) -->
+    <div id="toastMessage" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-800 text-white font-jua text-lg px-6 py-3 rounded-full shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+        알림 메시지
+    </div>
+
+    <script>
+        // --- 상태 변수 및 기본 설정 ---
+        const CAPSULE_THEMES = [
+            { bg: 'bg-rose-400', border: 'border-rose-600', text: 'text-white', emoji: '🦁' },
+            { bg: 'bg-amber-400', border: 'border-amber-600', text: 'text-slate-900', emoji: '🐯' },
+            { bg: 'bg-emerald-400', border: 'border-emerald-600', text: 'text-white', emoji: '🐸' },
+            { bg: 'bg-sky-400', border: 'border-sky-600', text: 'text-white', emoji: '🐬' },
+            { bg: 'bg-violet-400', border: 'border-violet-600', text: 'text-white', emoji: '🦄' },
+            { bg: 'bg-pink-400', border: 'border-pink-600', text: 'text-white', emoji: '🐰' },
+            { bg: 'bg-orange-400', border: 'border-orange-600', text: 'text-white', emoji: '🦊' },
+            { bg: 'bg-teal-400', border: 'border-teal-600', text: 'text-white', emoji: '🐢' },
+            { bg: 'bg-indigo-400', border: 'border-indigo-600', text: 'text-white', emoji: '🐳' },
+            { bg: 'bg-lime-400', border: 'border-lime-600', text: 'text-slate-900', emoji: '🦖' },
+            { bg: 'bg-cyan-400', border: 'border-cyan-600', text: 'text-slate-900', emoji: '🐧' },
+            { bg: 'bg-fuchsia-400', border: 'border-fuchsia-600', text: 'text-white', emoji: '🦩' }
+        ];
+
+        const ANIMAL_NAMES = [
+            '사자 모둠', '호랑이 모둠', '개구리 모둠', '돌고래 모둠',
+            '유니콘 모둠', '토끼 모둠', '여우 모둠', '거북이 모둠',
+            '고래 모둠', '공룡 모둠', '펭귄 모둠', '플라밍고 모둠'
+        ];
+
+        let groups = []; // 전체 모둠 목록 { id, name, theme }
+        let remainingGroups = []; // 아직 안 뽑힌 모둠
+        let drawnGroups = []; // 뽑힌 모둠 (순서대로)
+        let isDrawing = false; // 중복 클릭 방지
+        let soundEnabled = true; // 효과음 여부
+        let tempGroupCount = 6; // 설정 모달용 임시 개수
+
+        // --- Web Audio API 효과음 생성기 (외부 파일 없이 소리 재생) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'shake') {
+                // 두근두근 드럼롤/흔들림 소리
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(180 + Math.random() * 120, now);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            } else if (type === 'pop') {
+                // 팡! 터지는 결과 발표 팡파레 화음
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // 도, 미, 솔, 높은 도
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+                    gain.gain.setValueAtTime(0.2, now + idx * 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.5);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + idx * 0.06);
+                    osc.stop(now + idx * 0.06 + 0.5);
+                });
+            } else if (type === 'click') {
+                // 가벼운 버튼 클릭음
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.05);
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('soundIcon');
+            const text = document.getElementById('soundText');
+            if (soundEnabled) {
+                icon.textContent = '🔊';
+                text.textContent = '소리 켜짐';
+                playSound('click');
+            } else {
+                icon.textContent = '🔇';
+                text.textContent = '소리 꺼짐';
+            }
+        }
+
+        // --- 초기화 및 렌더링 ---
+        function initDefaultGroups(count = 6) {
+            groups = [];
+            for (let i = 0; i < count; i++) {
+                groups.push({
+                    id: i + 1,
+                    name: `${i + 1}모둠`,
+                    theme: CAPSULE_THEMES[i % CAPSULE_THEMES.length]
+                });
+            }
+            resetGame(false);
+        }
+
+        function resetGame(playClick = true) {
+            if (playClick) playSound('click');
+            remainingGroups = [...groups];
+            drawnGroups = [];
+            isDrawing = false;
+            updateUI();
+            if (playClick) showToast('모든 모둠이 다시 뽑기통에 들어갔어요!');
+        }
+
+        function updateUI() {
+            // 1. 남은 모둠 수 및 진행도 업데이트
+            document.getElementById('remainingCount').textContent = remainingGroups.length;
+            document.getElementById('progressText').textContent = `${drawnGroups.length} / ${groups.length} 완료`;
+
+            // 2. 버튼 활성화/비활성화 처리
+            const drawOneBtn = document.getElementById('drawOneBtn');
+            const drawAllBtn = document.getElementById('drawAllBtn');
+            if (remainingGroups.length === 0) {
+                drawOneBtn.disabled = true;
+                drawAllBtn.disabled = true;
+                drawOneBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                drawAllBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                drawOneBtn.disabled = false;
+                drawAllBtn.disabled = false;
+                drawOneBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                drawAllBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+
+            // 3. 캡슐 뽑기통 렌더링
+            const capsuleContainer = document.getElementById('capsuleContainer');
+            capsuleContainer.innerHTML = '';
+
+            if (remainingGroups.length === 0) {
+                capsuleContainer.innerHTML = `
+                    <div class="text-center animate-pop-in">
+                        <span class="text-6xl block mb-2">🎊</span>
+                        <p class="font-jua text-2xl text-sky-800">모든 모둠의 순서가 정해졌어요!</p>
+                        <p class="text-sm text-sky-600 mt-1">다시 뽑으려면 '처음부터 다시하기'를 눌러주세요.</p>
+                    </div>
+                `;
+            } else {
+                remainingGroups.forEach((group, idx) => {
+                    const capsule = document.createElement('div');
+                    // 각 캡슐마다 약간의 애니메이션 딜레이 부여
+                    const delay = (idx % 5) * 0.3;
+                    capsule.style.animationDelay = `${delay}s`;
+                    capsule.className = `capsule-item w-20 h-20 sm:w-24 sm:h-24 rounded-full ${group.theme.bg} border-4 ${group.theme.border} shadow-md flex flex-col items-center justify-center relative overflow-hidden animate-float transition-transform`;
+                    
+                    capsule.innerHTML = `
+                        <div class="absolute inset-x-0 top-0 h-1/2 bg-white/30 pointer-events-none"></div>
+                        <span class="text-2xl sm:text-3xl z-10">${group.theme.emoji}</span>
+                        <span class="font-jua text-xs sm:text-sm ${group.theme.text} z-10 mt-0.5 px-1 truncate max-w-full">${group.name}</span>
+                    `;
+                    capsuleContainer.appendChild(capsule);
+                });
+            }
+
+            // 4. 우측 칠판 결과 리스트 렌더링
+            const resultList = document.getElementById('resultList');
+            const placeholder = document.getElementById('emptyResultPlaceholder');
+
+            if (drawnGroups.length === 0) {
+                resultList.innerHTML = '';
+                resultList.appendChild(placeholder);
+                placeholder.classList.remove('hidden');
+            } else {
+                resultList.innerHTML = '';
+                drawnGroups.forEach((group, index) => {
+                    const order = index + 1;
+                    const item = document.createElement('div');
+                    item.className = 'flex items-center justify-between bg-emerald-700/80 border-2 border-emerald-500/60 rounded-2xl p-3 px-4 shadow-sm animate-slide-up';
+                    
+                    // 1, 2, 3등 메달 표시
+                    let badgeHtml = `<span class="w-9 h-9 rounded-full bg-emerald-900 text-amber-300 font-jua text-xl flex items-center justify-center border border-emerald-500">${order}</span>`;
+                    if (order === 1) badgeHtml = `<span class="text-3xl">🥇</span>`;
+                    else if (order === 2) badgeHtml = `<span class="text-3xl">🥈</span>`;
+                    else if (order === 3) badgeHtml = `<span class="text-3xl">🥉</span>`;
+
+                    item.innerHTML = `
+                        <div class="flex items-center gap-3">
+                            ${badgeHtml}
+                            <span class="font-jua text-xl sm:text-2xl text-white tracking-wide">${group.name}</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-2xl">${group.theme.emoji}</span>
+                            <span class="text-xs font-jua bg-emerald-900/70 text-emerald-200 px-2.5 py-1 rounded-full">${order}번째 발표</span>
+                        </div>
+                    `;
+                    resultList.appendChild(item);
+                });
+                // 스크롤을 맨 아래(최신 뽑힌 모둠)로 이동
+                resultList.scrollTop = resultList.scrollHeight;
+            }
+        }
+
+        // --- 뽑기 로직 ---
+        function drawOne() {
+            if (isDrawing || remainingGroups.length === 0) return;
+            isDrawing = true;
+
+            // 캡슐들이 흔들리는 연출
+            const capsuleEls = document.querySelectorAll('.capsule-item');
+            capsuleEls.forEach(el => {
+                el.classList.remove('animate-float');
+                el.classList.add('animate-shake');
+            });
+
+            // 1.2초 동안 두근두근 효과음 재생
+            let shakeCount = 0;
+            const shakeInterval = setInterval(() => {
+                playSound('shake');
+                shakeCount++;
+                if (shakeCount >= 10) {
+                    clearInterval(shakeInterval);
+                }
+            }, 100);
+
+            setTimeout(() => {
+                // 무작위 인덱스 선택
+                const randomIndex = Math.floor(Math.random() * remainingGroups.length);
+                const selectedGroup = remainingGroups.splice(randomIndex, 1)[0];
+                drawnGroups.push(selectedGroup);
+
+                const currentOrder = drawnGroups.length;
+                isDrawing = false;
+                updateUI();
+
+                // 결과 모달 띄우기 & 팡파레
+                showRevealModal(selectedGroup, currentOrder);
+            }, 1100);
+        }
+
+        function drawAll() {
+            if (isDrawing || remainingGroups.length === 0) return;
+            isDrawing = true;
+
+            const capsuleEls = document.querySelectorAll('.capsule-item');
+            capsuleEls.forEach(el => {
+                el.classList.remove('animate-float');
+                el.classList.add('animate-shake');
+            });
+
+            let shakeCount = 0;
+            const shakeInterval = setInterval(() => {
+                playSound('shake');
+                shakeCount++;
+                if (shakeCount >= 8) clearInterval(shakeInterval);
+            }, 100);
+
+            setTimeout(() => {
+                // 피셔-예이츠 셔플 알고리즘으로 남은 모둠 무작위 섞기
+                for (let i = remainingGroups.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [remainingGroups[i], remainingGroups[j]] = [remainingGroups[j], remainingGroups[i]];
+                }
+                drawnGroups = [...drawnGroups, ...remainingGroups];
+                remainingGroups = [];
+                
+                isDrawing = false;
+                updateUI();
+                playSound('pop');
+                triggerConfetti();
+                showToast('모든 모둠의 발표 순서가 결정되었습니다! 🎉');
+            }, 900);
+        }
+
+        // --- 결과 발표 모달 & 꽃가루 ---
+        function showRevealModal(group, order) {
+            playSound('pop');
+            triggerConfetti();
+
+            const modal = document.getElementById('revealModal');
+            const badge = document.getElementById('modalOrderBadge');
+            const capsule = document.getElementById('modalCapsule');
+            const emoji = document.getElementById('modalGroupEmoji');
+            const name = document.getElementById('modalGroupName');
+
+            badge.textContent = `🎉 ${order}번째 발표!`;
+            capsule.className = `w-36 h-36 mx-auto rounded-full flex items-center justify-center shadow-xl border-4 border-white mb-5 relative overflow-hidden ${group.theme.bg}`;
+            emoji.textContent = group.theme.emoji;
+            name.textContent = group.name;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeRevealModal() {
+            playSound('click');
+            const modal = document.getElementById('revealModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function triggerConfetti() {
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 80,
+                    spread: 70,
+                    origin: { y: 0.6 }
+                });
+            }
+        }
+
+        // --- 모둠 설정 모달 로직 ---
+        function openSettings() {
+            playSound('click');
+            tempGroupCount = groups.length;
+            document.getElementById('settingCountDisplay').textContent = tempGroupCount;
+            renderSettingInputs();
+
+            const modal = document.getElementById('settingsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSettings() {
+            playSound('click');
+            const modal = document.getElementById('settingsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function changeGroupCount(delta) {
+            playSound('click');
+            const newCount = tempGroupCount + delta;
+            if (newCount < 2 || newCount > 12) {
+                showToast('모둠 수는 2개에서 12개까지 설정할 수 있어요!');
+                return;
+            }
+            tempGroupCount = newCount;
+            document.getElementById('settingCountDisplay').textContent = tempGroupCount;
+            renderSettingInputs();
+        }
+
+        function renderSettingInputs() {
+            const container = document.getElementById('groupNameInputs');
+            // 기존 입력된 값 보존
+            const currentInputs = Array.from(container.querySelectorAll('input')).map(inp => inp.value);
+            
+            container.innerHTML = '';
+            for (let i = 0; i < tempGroupCount; i++) {
+                const theme = CAPSULE_THEMES[i % CAPSULE_THEMES.length];
+                const existingName = currentInputs[i] || (groups[i] ? groups[i].name : `${i + 1}모둠`);
+                
+                const div = document.createElement('div');
+                div.className = 'flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200';
+                div.innerHTML = `
+                    <span class="text-xl">${theme.emoji}</span>
+                    <input type="text" value="${existingName}" maxlength="12" placeholder="${i + 1}모둠"
+                        class="w-full bg-transparent font-jua text-base text-slate-700 focus:outline-none focus:text-sky-600">
+                `;
+                container.appendChild(div);
+            }
+        }
+
+        function setAnimalNames() {
+            playSound('click');
+            const inputs = document.querySelectorAll('#groupNameInputs input');
+            inputs.forEach((input, idx) => {
+                input.value = ANIMAL_NAMES[idx % ANIMAL_NAMES.length];
+            });
+            showToast('귀여운 동물 모둠 이름으로 채웠어요! 🐾');
+        }
+
+        function saveSettings() {
+            playSound('click');
+            const inputs = document.querySelectorAll('#groupNameInputs input');
+            const newGroups = [];
+
+            inputs.forEach((input, idx) => {
+                const trimmed = input.value.trim();
+                newGroups.push({
+                    id: idx + 1,
+                    name: trimmed || `${idx + 1}모둠`,
+                    theme: CAPSULE_THEMES[idx % CAPSULE_THEMES.length]
+                });
+            });
+
+            groups = newGroups;
+            resetGame(false);
+            closeSettings();
+            showToast('새로운 모둠 설정이 적용되었습니다! ✨');
+        }
+
+        // --- 토스트 알림 함수 ---
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toastMessage');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2500);
+        }
+
+        // 페이지 로드 시 기본 6모둠으로 시작
+        window.onload = () => {
+            initDefaultGroups(6);
+        };
+    </script>
+</body>
+</html>
